@@ -29,3 +29,8 @@ past the v0.7.0 tag on `main`. Our work is on the `asciiverse` branch.
 `asciiverse/package.sh <target>`; `.github/workflows/release.yml` builds
 Linux x86_64 and aarch64 (static), macOS and Windows (console build) on a
 `v<version>-av.<n>` tag.
+
+- Windows ARM64 (aarch64-pc-windows-msvc, v0.7.0+20260923-av.2): the same
+  CMake console build, natively on a windows-11-arm runner. No source change.
+- macOS archives in v0.7.0+20260923-av.2 are carried over unchanged from
+  v0.7.0+20260923-av.1 (Mac runners oversubscribed; no Mac-side change).

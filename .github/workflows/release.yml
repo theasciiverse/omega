@@ -67,7 +67,12 @@ jobs:
           name: ${{ matrix.target }}
           path: dist/*
 
+  # The real macOS build, off while GitHub's Mac runners are oversubscribed:
+  # this release changes only Windows, so macos-carry brings the macOS
+  # archives over unchanged from MAC_FROM. To build on Mac again, drop the
+  # if line and put macos back in release's needs.
   macos:
+    if: ${{ false }}
     strategy:
       fail-fast: false
       matrix:
@@ -96,7 +101,13 @@ jobs:
           path: dist/*
 
   windows:
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-pc-windows-msvc, runner: windows-2022 }
+          - { target: aarch64-pc-windows-msvc, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -116,16 +127,34 @@ jobs:
           Copy-Item $exe.FullName $stage/
           Copy-Item -Recurse lib $stage/lib
           Copy-Item COPYING, README.md, PATCHES.md $stage/
-          Compress-Archive -Path "$stage/*" -DestinationPath dist/omega-x86_64-pc-windows-msvc.zip
+          Compress-Archive -Path "$stage/*" -DestinationPath dist/omega-${{ matrix.target }}.zip
 
       - uses: actions/upload-artifact@v4
         with:
-          name: x86_64-pc-windows-msvc
+          name: ${{ matrix.target }}
+          path: dist/*
+
+  macos-carry:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MAC_FROM: "v0.7.0+20260923-av.1"
+    steps:
+      - name: macOS archives from the previous release, unchanged
+        run: |
+          mkdir -p dist
+          gh release download "$MAC_FROM" -R "$GITHUB_REPOSITORY" -p '*-apple-darwin*' -D dist
+          ls -l dist
+          test "$(ls dist | wc -l)" -ge 2
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carried-apple-darwin
           path: dist/*
 
   release:
-    needs: [linux, macos, windows]
-    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.macos.result == 'success' }}
+    needs: [linux, macos-carry, windows]
+    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.macos-carry.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
